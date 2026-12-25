@@ -85,6 +85,12 @@ for tool in ('ffmpeg.exe', 'ffprobe.exe'):
 for tool in [ffmpeg_bin / 'ffmpeg.exe', ffmpeg_bin / 'ffprobe.exe', *ffmpeg_bin.glob('*.dll')]:
     a.datas.append(('ffmpeg/' + tool.name, str(tool), 'DATA'))
 
+# JavaScript runtime for yt-dlp's YouTube extraction (also a separate process).
+deno = Path('vendor/deno/deno.exe').resolve()
+if not deno.is_file():
+    raise FileNotFoundError(deno)
+a.datas.append(('deno/deno.exe', str(deno), 'DATA'))
+
 pyz = PYZ(a.pure, a.zipped_data, cipher=block_cipher)
 
 exe = EXE(

@@ -14,7 +14,7 @@ ApplicationWindow {
     readonly property var videoInfo: backend.videoInfo
     readonly property var settings: backend.config
     readonly property var entries: backend.entries
-    readonly property var allFormats: ["mp4", "mkv", "avi", "webm", "mov", "mp3", "aac", "flac", "ogg", "wav", "m4a"]
+    readonly property var allFormats: backend.options.formats
     readonly property var audioQualities: ["320kbps", "192kbps", "128kbps"]
     readonly property var videoQualities: ["Mejor disponible", "2160p", "1440p", "1080p", "720p", "480p", "360p", "144p"]
     property int page: 0
@@ -28,8 +28,8 @@ ApplicationWindow {
     readonly property color line: dark ? "#374351" : "#dce3ed"
     readonly property color accent: "#1976df"
     readonly property bool locked: win.state.searching || win.state.downloading
-    readonly property bool audio: ["mp3", "aac", "flac", "ogg", "wav", "m4a"].indexOf(format.currentText) >= 0
-    readonly property var qualities: audio ? win.audioQualities : (win.videoInfo.formats || [])
+    readonly property bool audio: backend.options.audioFormats.indexOf(format.currentText) >= 0
+    readonly property var qualities: format.currentText === backend.options.originalAudio ? backend.options.originalAudioQualities : audio ? win.audioQualities : (win.videoInfo.formats || [])
     color: win.bg
     background: Rectangle { color: win.bg }
     font.family: "Segoe UI"
@@ -102,13 +102,14 @@ ApplicationWindow {
         }
         indicator: Text { x: parent.width - 23; anchors.verticalCenter: parent.verticalCenter; text: "⌄"; color: win.muted }
         delegate: ItemDelegate {
+            id: option
             required property var modelData
             required property int index
             width: combo.width
             text: modelData
             highlighted: combo.highlightedIndex === index
-            contentItem: Text { text: modelData; color: win.ink; font: combo.font; elide: Text.ElideRight; verticalAlignment: Text.AlignVCenter }
-            background: Rectangle { color: highlighted ? win.field : win.surface }
+            contentItem: Text { text: option.modelData; color: win.ink; font: combo.font; elide: Text.ElideRight; verticalAlignment: Text.AlignVCenter }
+            background: Rectangle { color: option.highlighted ? win.field : win.surface }
         }
         popup: Popup {
             objectName: combo.objectName + "Popup"
@@ -146,6 +147,25 @@ ApplicationWindow {
             }
         }
     }
+    component Info: Rectangle {
+        id: info
+        property string text
+        implicitWidth: 16; implicitHeight: 16; radius: 8
+        color: "transparent"
+        border.color: infoHover.hovered || activeFocus ? win.accent : win.muted
+        activeFocusOnTab: true
+        Accessible.role: Accessible.StaticText
+        Accessible.name: info.text
+        Text { anchors.centerIn: parent; text: "i"; font.pixelSize: 11; font.bold: true; color: info.border.color }
+        HoverHandler { id: infoHover }
+        ToolTip {
+            objectName: "infoToolTip"
+            visible: infoHover.hovered || info.activeFocus
+            delay: 200; padding: 12; width: 340
+            contentItem: Text { text: info.text; color: win.ink; font.family: win.font.family; font.pixelSize: 13; wrapMode: Text.Wrap; textFormat: Text.PlainText }
+            background: Rectangle { color: win.surface; radius: 7; border.color: win.line }
+        }
+    }
     component Rule: Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: win.line }
     component Heading: Copy { font.pixelSize: 16; font.weight: Font.DemiBold }
 
@@ -154,7 +174,6 @@ ApplicationWindow {
         var i = qualities.indexOf(preferred)
         quality.currentIndex = i >= 0 ? i : 0
     }
-    onQualitiesChanged: chooseQuality()
     onClosing: function(close) {
         if (backend.busy()) { close.accepted = false; closeConfirm.open() }
     }
@@ -236,7 +255,14 @@ ApplicationWindow {
                             spacing: 12; Layout.topMargin: 8
                             ColumnLayout {
                                 Layout.fillWidth: true
-                                Copy { text: "Formato"; color: muted; font.pixelSize: 12 }
+                                RowLayout {
+                                    spacing: 6
+                                    Copy { text: "Formato"; color: muted; font.pixelSize: 12 }
+                                    Info {
+                                        objectName: "formatInfo"
+                                        text: "«Vídeo original» y «Audio original» guardan lo que sirve YouTube, sin convertirlo ni perder calidad.\n\nEn audio puedes elegir «Mejor disponible», que suele salir en .opus, o «M4A (AAC)», más compatible. El audio es idéntico al que sirve YouTube."
+                                    }
+                                }
                                 Select {
                                     id: format; Layout.fillWidth: true; model: win.allFormats
                                     objectName: "formatSelect"
@@ -248,8 +274,8 @@ ApplicationWindow {
                             }
                             ColumnLayout {
                                 Layout.fillWidth: true
-                                Copy { text: "Calidad"; color: muted; font.pixelSize: 12 }
-                                Select { id: quality; objectName: "qualitySelect"; Layout.fillWidth: true; model: win.qualities; enabled: !win.locked && count > 0; displayText: count ? currentText : "Buscar un vídeo"; Accessible.name: "Calidad de descarga" }
+                                Copy { text: "Calidad"; color: muted; font.pixelSize: 12; Layout.preferredHeight: 16 }
+                                Select { id: quality; objectName: "qualitySelect"; Layout.fillWidth: true; model: win.qualities; onModelChanged: win.chooseQuality(); Component.onCompleted: win.chooseQuality(); enabled: !win.locked && count > 0; displayText: count ? currentText : "Buscar un vídeo"; Accessible.name: "Calidad de descarga" }
                             }
                         }
                         Copy { text: "Carpeta de destino"; color: muted; font.pixelSize: 12; Layout.topMargin: 2 }

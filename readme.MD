@@ -11,6 +11,7 @@ Aplicación de escritorio para Windows que descarga vídeo y audio de YouTube. L
 ### Descarga
 - **Vídeo**: MP4, MKV, AVI, WEBM y MOV
 - **Audio**: MP3, AAC, FLAC, OGG, WAV y M4A, a 128, 192 o 320 kbps
+- **Vídeo original** y **Audio original**: guardan las pistas tal y como las sirve YouTube, sin recodificar. El audio sale en Opus (`.opus`) o, si eliges **M4A (AAC)**, en `.m4a`; el vídeo, en el contenedor que admita sus pistas (WEBM, MP4 o MKV)
 - **Calidades del propio vídeo**: al buscar un enlace, el selector solo ofrece las resoluciones que tiene ese vídeo
 - **Vista previa**: miniatura, título, canal y duración antes de descargar
 - **Progreso con velocidad** en tiempo real y botón para cancelar
@@ -43,7 +44,7 @@ Aplicación de escritorio para Windows que descarga vídeo y audio de YouTube. L
 
 ### Opción 1 — Instalador (recomendado)
 
-Descarga `YouTubeDownloader-Setup-vX.Y.Z.exe` de la [última release](https://github.com/cali-sb/Youtube-Downloader/releases/latest) y ejecútalo. Incluye todo lo necesario, FFmpeg también; no hace falta instalar Python. Si ya tienes una versión anterior, instálalo encima o actualiza desde **Acerca de**.
+Descarga `YouTubeDownloader-Setup-vX.Y.Z.exe` de la [última release](https://github.com/cali-sb/Youtube-Downloader/releases/latest) y ejecútalo. Incluye todo lo necesario, también FFmpeg y Deno; no hace falta instalar Python. Si ya tienes una versión anterior, instálalo encima o actualiza desde **Acerca de**.
 
 ### Opción 2 — Desde el código fuente
 
@@ -56,7 +57,7 @@ pip install -r requirements.txt
 python main.py
 ```
 
-FFmpeg tiene que estar en el `PATH` o en la raíz del proyecto.
+FFmpeg tiene que estar en el `PATH` o en la raíz del proyecto. [Deno](https://github.com/denoland/deno/releases) (o Node) es el motor JavaScript que usa yt-dlp con YouTube: ponlo en el `PATH` o en `vendor\deno\deno.exe`.
 
 ## Uso 🚀
 
@@ -78,6 +79,7 @@ FFmpeg tiene que estar en el `PATH` o en la raíz del proyecto.
 | yt-dlp | Motor de descarga |
 | PySide6 (Qt Quick / QML) | Interfaz gráfica |
 | FFmpeg | Conversión y mezcla de formatos |
+| Deno | Motor JavaScript que necesita yt-dlp para YouTube |
 | requests | Descarga de actualizaciones |
 | packaging | Comparación de versiones |
 
@@ -93,7 +95,12 @@ La versión está solo en `src/version.py`; el `.spec` de PyInstaller y el insta
    .\venv\Scripts\python.exe -m unittest discover -s tests -v
    .\build.ps1
    ```
-   `build.ps1` necesita `requirements-dev.txt` instalado en el `venv`, [Inno Setup 6](https://jrsoftware.org/isinfo.php) y FFmpeg con sus DLL en `C:\ffmpeg\bin`. Se niega a compilar con Python anterior a 3.13.17 o con FFmpeg anterior a n8.1.2, porque ambos viajan dentro del instalador. Compila la app en una carpeta (`dist\YouTubeDownloader\`, el `.exe` no funciona suelto), comprueba que arranca y deja el instalador en `installer_output\` junto con su SHA-256.
+   Las pruebas de conversión necesitan FFmpeg en el `PATH`. Para comprobar además descargas reales de YouTube:
+   ```powershell
+   $env:YTD_ONLINE = '1'
+   .\venv\Scripts\python.exe -m unittest discover -s tests -p "test_youtube*"
+   ```
+   `build.ps1` necesita `requirements-dev.txt` instalado en el `venv`, [Inno Setup 6](https://jrsoftware.org/isinfo.php) y FFmpeg con sus DLL en `C:\ffmpeg\bin` y Deno en `vendor\deno\deno.exe`. Se niega a compilar con Python anterior a 3.15.3, FFmpeg anterior a n8.1.4 o Deno anterior a 2.9.10, porque viajan dentro del instalador. Compila la app en una carpeta (`dist\YouTubeDownloader\`, el `.exe` no funciona suelto), comprueba que arranca y deja el instalador en `installer_output\` junto con su SHA-256.
 3. Crea una release en GitHub con la versión como etiqueta (p. ej. `1.0.0`) y adjunta `YouTubeDownloader-Setup-vX.Y.Z.exe`. El nombre del fichero tiene que contener `Setup` y acabar en `.exe` para que la app lo encuentre.
 
 ## Estructura del proyecto
@@ -111,7 +118,7 @@ Youtube-Downloader/
 │   └── version.py      # Versión de la app (única fuente)
 ├── assets/icon.ico     # Icono de la aplicación
 ├── docs/               # Capturas de pantalla
-├── tests/              # Pruebas de la interfaz (unittest, sin conexión)
+├── tests/              # Pruebas (unittest, sin conexión salvo test_youtube_online.py)
 ├── create_icon.py      # Script para regenerar el icono
 ├── YouTubeDownloader.spec  # Empaquetado PyInstaller
 ├── installer.iss       # Instalador de Inno Setup

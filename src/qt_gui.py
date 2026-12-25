@@ -9,7 +9,7 @@ from PySide6.QtWidgets import QApplication, QFileDialog
 from PySide6.QtQml import QQmlApplicationEngine
 from PySide6.QtQuickControls2 import QQuickStyle
 from config import load_config, save_config, VIDEO_QUALITY_OPTIONS
-from downloader import get_video_info, download_video, AUDIO_FORMATS, VIDEO_FORMATS, AUDIO_QUALITIES
+from downloader import get_video_info, download_video, AUDIO_FORMATS, VIDEO_FORMATS, AUDIO_QUALITIES, ORIGINAL_AUDIO, ORIGINAL_AUDIO_QUALITIES
 from history import load_history, clear_history, build_entry, save_entry
 from version import __version__
 import updater
@@ -35,13 +35,18 @@ class Bridge(QObject):
                           status='Pega un enlace para empezar.', error=False,
                           updateState='idle', updateMessage='Busca nuevas versiones cuando quieras.',
                           updateNotes='', updateProgress=0., version=__version__,
-                          formats=VIDEO_FORMATS + AUDIO_FORMATS,
                           videoQualities=VIDEO_QUALITY_OPTIONS, audioQualities=AUDIO_QUALITIES)
         self.delivered.connect(self._receive, Qt.ConnectionType.QueuedConnection)
 
     @Property('QVariantMap', notify=changed)
     def data(self):
         return self.state
+
+    # Constante: si dependiera de `changed`, cada avance de la descarga reiniciaría los selectores.
+    @Property('QVariantMap', constant=True)
+    def options(self):
+        return dict(formats=VIDEO_FORMATS + AUDIO_FORMATS, audioFormats=AUDIO_FORMATS,
+                    originalAudio=ORIGINAL_AUDIO, originalAudioQualities=ORIGINAL_AUDIO_QUALITIES)
 
     @Property('QVariantMap', notify=infoChanged)
     def videoInfo(self):

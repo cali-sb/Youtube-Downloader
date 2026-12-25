@@ -3,6 +3,7 @@ venv/
 __pycache__/
 build/
 dist/
+vendor/
 installer_output/
 *.spec
 !YouTubeDownloader.spec

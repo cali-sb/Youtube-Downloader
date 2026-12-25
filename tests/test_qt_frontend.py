@@ -119,6 +119,26 @@ class FrontendTests(unittest.TestCase):
                     downloader.download_video('u', '360p', 'mov', folder)
             self.assertEqual(os.listdir(folder), ['Otro.mp4'])
 
+    def test_original_audio_is_copied_and_keeps_existing_video(self):
+        with tempfile.TemporaryDirectory() as folder:
+            Path(folder, 'A.webm').write_text('vídeo anterior')
+            with patch.object(downloader.yt_dlp, 'YoutubeDL') as ydl:
+                def fake(url, download):
+                    Path(folder, 'A.f251.opus').write_text('audio')
+                    return {'title': 'A', 'abr': 128.7, 'requested_downloads': [
+                        {'filepath': os.path.join(folder, 'A.f251.opus')}]}
+                instance = ydl.return_value.__enter__.return_value
+                instance.extract_info.side_effect = fake
+                instance.prepare_filename.return_value = os.path.join(folder, 'A.webm')
+                result = downloader.download_video('u', 'M4A (AAC)', downloader.ORIGINAL_AUDIO, folder)
+            options = ydl.call_args.args[0]
+            self.assertEqual(options['postprocessors'][0]['preferredcodec'], 'best')
+            self.assertTrue(options['format'].startswith('bestaudio[acodec^=mp4a]'))
+            self.assertIn('%(format_id)s', options['outtmpl'])
+            self.assertEqual(sorted(os.listdir(folder)), ['A.opus', 'A.webm'])
+            self.assertEqual(Path(folder, 'A.webm').read_text(), 'vídeo anterior')
+            self.assertEqual((result['format'], result['quality']), ('opus original', '129kbps'))
+
     def test_qml_pages_and_themes(self):
         engine = QQmlApplicationEngine()
         warnings = []
@@ -131,7 +151,18 @@ class FrontendTests(unittest.TestCase):
                           history=[dict(title='Título largo ' * 20, format='MP3', quality='320kbps', date='23/10/2026', output_path='D:/Descargas', size_mb=4)])
         formats = window.findChild(QObject, 'formatSelect')
         quality = window.findChild(QObject, 'qualitySelect')
-        formats.setProperty('currentIndex', 5)
+        names = downloader.VIDEO_FORMATS + downloader.AUDIO_FORMATS
+        formats.setProperty('currentIndex', names.index(downloader.ORIGINAL_VIDEO))
+        QTest.qWait(20)
+        self.assertEqual(quality.property('currentText'), '1080p')
+        formats.setProperty('currentIndex', names.index(downloader.ORIGINAL_AUDIO))
+        QTest.qWait(20)
+        quality.setProperty('currentIndex', 1)
+        self.bridge.patch(progress=.2)
+        QTest.qWait(20)
+        self.assertEqual(formats.property('currentText'), downloader.ORIGINAL_AUDIO)
+        self.assertEqual(quality.property('currentText'), 'M4A (AAC)')
+        formats.setProperty('currentIndex', names.index('mp3'))
         QTest.qWait(20)
         quality.setProperty('currentIndex', 1)
         self.bridge.patch(progress=.4, status='Descargando…')
@@ -141,6 +172,11 @@ class FrontendTests(unittest.TestCase):
         QQmlExpression(engine.rootContext(), formats, 'popup.open()').evaluate()
         QTest.qWait(20)
         QQmlExpression(engine.rootContext(), formats, 'popup.close()').evaluate()
+        info = window.findChild(QObject, 'formatInfo')
+        self.assertIn('M4A (AAC)', info.property('text'))
+        info.forceActiveFocus()
+        QTest.qWait(400)
+        self.assertTrue(window.findChild(QObject, 'infoToolTip').property('visible'))
         for theme in ['light', 'dark', 'system']:
             window.setProperty('theme', theme)
             for page in range(4):
